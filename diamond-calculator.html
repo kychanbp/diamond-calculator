@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Diamond Price Calculator</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; color: #1e293b; -webkit-text-size-adjust: 100%; }
+.container { max-width: 900px; margin: 0 auto; padding: 12px 12px 60px; }
+.header { text-align: center; padding: 14px 0; }
+.header h1 { font-size: 22px; font-weight: 700; }
+.header .sub { font-size: 11px; color: #64748b; margin-top: 3px; }
+.tabs { display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 16px; }
+.tab { padding: 10px 20px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; background: transparent; color: #64748b; border-bottom: 2px solid transparent; margin-bottom: -2px; border-radius: 8px 8px 0 0; }
+.tab.active { background: #fff; color: #2563eb; border-bottom-color: #2563eb; }
+.card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
+.card-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.grid { display: grid; gap: 10px; }
+.grid-5 { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+label { font-size: 10px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 3px; }
+input, select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; width: 100%; background: #fff; }
+select { cursor: pointer; }
+.result-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.result-card { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid #2563eb; }
+.result-card .label { font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; }
+.result-card .value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.result-card .detail { font-size: 11px; color: #94a3b8; }
+.btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; }
+.btn-blue { background: #2563eb; color: #fff; }
+.btn-green { background: #16a34a; color: #fff; }
+.btn-gray { background: #e5e7eb; color: #374151; }
+.fx-bar { margin-top: 12px; padding: 10px; background: #f1f5f9; border-radius: 8px; font-size: 11px; color: #64748b; }
+.fx-bar b { font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { padding: 8px 6px; text-align: left; font-weight: 600; color: #475569; border-bottom: 2px solid #e2e8f0; font-size: 10px; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+th.active { background: #e2e8f0; }
+td { padding: 7px 6px; border-bottom: 1px solid #f1f5f9; }
+tr:nth-child(even) { background: #f8fafc; }
+.badge { padding: 2px 7px; border-radius: 12px; font-size: 11px; font-weight: 700; display: inline-block; }
+.good { color: #15803d; background: #dcfce7; }
+.avg { color: #b45309; background: #fef3c7; }
+.high { color: #dc2626; background: #fee2e2; }
+.del-btn { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 16px; padding: 2px; }
+.legend { padding: 10px 12px; border-top: 1px solid #e2e8f0; display: flex; gap: 14px; font-size: 11px; color: #64748b; flex-wrap: wrap; }
+.save-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.save-btns { display: flex; gap: 10px; margin-top: 14px; }
+.save-btns .btn { width: auto; }
+.hidden { display: none; }
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Diamond Price Calculator</h1>
+    <div class="sub">Powered by OpenFacet &middot; 3EX Round Brilliant</div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px">
+      <span id="last-updated" style="font-size:12px;color:#94a3b8">Prices: Jan 2026 (embedded)</span>
+      <button id="refresh-btn" onclick="refreshPrices()" style="padding:4px 12px;font-size:12px;font-weight:600;border:1px solid #d1d5db;border-radius:6px;cursor:pointer;background:#fff;color:#2563eb">Refresh Prices</button>
+    </div>
+    <div id="refresh-error" style="font-size:12px;color:#dc2626;margin-top:4px"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('calc')">Calculator</button>
+    <button class="tab" onclick="switchTab('records')" id="records-tab">Records (<span id="rec-count">15</span>)</button>
+  </div>
+
+  <div id="calc-panel">
+    <div class="card">
+      <div class="card-title">Diamond Specifications</div>
+      <div class="grid grid-5">
+        <div><label>Carat</label><input type="number" id="carat" step="0.01" min="0.3" max="6.0" value="1.0" oninput="calc()"></div>
+        <div><label>Color</label><select id="color" onchange="calc()"></select></div>
+        <div><label>Clarity</label><select id="clarity" onchange="calc()"></select></div>
+        <div><label>Currency</label><select id="currency" onchange="calc()"></select></div>
+        <div><label>Quoted Price</label><input type="number" id="price" placeholder="e.g. 2,500,000" oninput="calc()"></div>
+      </div>
+    </div>
+
+    <div id="results" class="hidden"></div>
+    <div id="save-section" class="hidden"></div>
+
+    <div class="fx-bar">
+      <b>FX Rates:</b> <span id="fx-display"></span>
+    </div>
+  </div>
+
+  <div id="records-panel" class="hidden">
+    <div class="card" style="padding:0; overflow:hidden;">
+      <div class="scroll-x">
+        <table id="records-table"><thead><tr></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="legend">
+        <span><span class="badge good">Good</span> &le;3.5x</span>
+        <span><span class="badge avg">Average</span> 3.5-5x</span>
+        <span><span class="badge high">High</span> &gt;5x</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === DATA ===
+const COLORS = ["D","E","F","G","H","I","J","K","L","M"];
+const CLARITIES = ["FL","IF","VVS1","VVS2","VS1","VS2","SI1","SI2"];
+const SHAPE = [10, 8];
+const LP = {
+  "0.3":[7.7521937,7.71843301,7.61307249,7.47201392,7.37790998,7.29323039,7.20338881,7.13605588,7.49082894,7.45706824,7.4387191,7.41656747,7.33060369,7.2453566,7.13537229,7.03436336,7.292378,7.32923487,7.31011553,7.33315387,7.27934196,7.19302478,7.06292436,6.99736178,7.40538795,7.3842235,7.34425691,7.29339266,7.23711732,7.15404417,7.04272166,6.97416567,7.38518524,7.36402079,7.24996996,7.22679506,7.16464036,7.08840731,7.00068223,6.73931746,7.36498253,7.33044904,7.2135436,7.17405124,7.10800117,7.01913926,6.80223129,6.70885826,7.31734978,7.27645137,7.15111286,7.11762826,7.05168177,6.96125276,6.66296922,6.59232444,7.26594859,7.22691604,7.11533085,7.05207324,6.99434753,6.90855542,6.75909658,6.68779939,7.21924356,7.18316684,7.09512814,7.02145857,6.92529835,6.83757172,6.73886422,6.66759668,7.17845347,7.14420346,7.06968607,6.98387669,6.87342502,6.779457,6.70652069,6.60921891],
+  "0.4":[7.8904629,7.84222285,7.73686233,7.58011699,7.4686768,7.37051238,7.27220378,7.19531566,7.62909814,7.58085808,7.56250894,7.51265742,7.41777197,7.31436012,7.21474375,7.11479737,7.4306472,7.45302471,7.41540188,7.43320049,7.34894355,7.27624736,7.13737294,7.08052453,7.51068698,7.48950985,7.4324793,7.35818522,7.29741743,7.20556234,7.06749673,6.99344099,7.49048428,7.45583255,7.30166427,7.27247188,7.18490725,7.11589029,7.01685921,6.75549445,7.43245303,7.38972981,7.24900553,7.20452869,7.12429973,7.02506091,6.81840827,6.72503524,7.36625376,7.32718615,7.22651578,7.13926001,7.06307377,6.98195919,6.6791462,6.60850142,7.29840892,7.26204983,7.1639591,7.06994587,7.01762855,6.92440119,6.76756439,6.68991354,7.23213954,7.19772331,7.13236041,7.03051773,6.92840528,6.83936674,6.739683,6.66971083,7.19188111,7.15784797,7.07944757,7.00548472,6.875223,6.779457,6.70652069,6.60921891],
+  "0.5":[8.19030046,8.13900716,7.99441384,7.77127029,7.60388461,7.47683271,7.34919921,7.24387651,7.9289357,7.8776424,7.83202423,7.67039038,7.49700257,7.40570185,7.27143966,7.15046546,7.73048476,7.74980903,7.66469317,7.57601932,7.44774819,7.34119106,7.18795828,7.12076717,7.75371009,7.71813803,7.59698256,7.47336786,7.36345669,7.25487874,7.11385107,7.00165887,7.67052361,7.62293189,7.42288265,7.37205207,7.24104387,7.16682196,7.02998264,6.76861788,7.58119137,7.5338953,7.35184501,7.28496609,7.1741745,7.04588915,6.8315317,6.73815867,7.4979737,7.4556617,7.32787017,7.20852334,7.09071758,6.98586997,6.69226964,6.62162486,7.4118568,7.37206106,7.25203183,7.12125788,7.02418104,6.92534507,6.77128623,6.69093307,7.323927,7.28446925,7.1662865,7.04118309,6.93011299,6.83947849,6.73986425,6.67073036,7.25418032,7.21568307,7.09924549,7.00758298,6.87539541,6.779457,6.70652069,6.60921891],
+  "0.7":[8.82860138,8.77730809,8.6264852,8.38571602,8.16257247,7.93942892,7.71628536,7.53453955,8.56723662,8.51594333,8.45213181,8.18422132,7.96107777,7.73793422,7.57019033,7.4446331,8.36878568,8.34158994,8.27777843,8.04987153,7.82672798,7.63615299,7.46020388,7.28488597,8.17652251,8.13391083,8.04987153,7.82672798,7.68407487,7.57975861,7.36207182,7.16319075,8.05365247,7.99899742,7.82672798,7.68265605,7.57676155,7.4322775,7.25494631,6.99358155,7.9512241,7.89685891,7.67371536,7.58796094,7.4717366,7.31106726,7.05649537,6.96312234,7.86104453,7.81323441,7.63709983,7.51444295,7.37066461,7.20729247,6.9172333,6.84658852,7.76592199,7.72255705,7.57807925,7.42390542,7.2700497,7.11258652,6.94393427,6.83957729,7.66611721,7.62399541,7.4806786,7.32526553,7.17093578,7.02647052,6.9081615,6.75624462,7.58683574,7.54591316,7.40187592,7.24650171,7.09320449,6.96925682,6.88795879,6.68768849],
+  "0.9":[9.12608043,9.07478713,8.92396424,8.69864676,8.47550321,8.2882874,8.14649879,8.03252617,8.86471566,8.81342237,8.7583223,8.53517875,8.3533041,8.18981955,7.99468311,7.91426458,8.66626472,8.67562413,8.58396892,8.37372156,8.25021628,8.06460658,7.86906966,7.76731261,8.5479201,8.50484235,8.36796653,8.21518352,8.09111675,7.96327135,7.75558986,7.59297285,8.39647233,8.34459461,8.14482298,8.04997539,7.92613966,7.77747787,7.61818516,7.3568204,8.25540738,8.20549905,8.00837647,7.91177613,7.77777494,7.635088,7.41973423,7.32636119,8.11988898,8.07573639,7.93050878,7.78153188,7.63410422,7.48147989,7.28047216,7.20982738,7.98011732,7.93804562,7.79661141,7.64352542,7.49071417,7.33908727,7.20494894,7.13484013,7.83954564,7.79767772,7.65635843,7.50316483,7.35004761,7.20050776,7.05698191,6.941475,7.72815236,7.6877817,7.54575586,7.39260112,7.23946862,7.09275579,7.01078577,6.81964563],
+  "1.0":[9.37937994,9.32808665,9.17726376,8.94304705,8.7199035,8.49675995,8.27361639,8.12992489,9.11801518,9.06672188,9.00291037,8.75318531,8.53004176,8.32030474,8.09716119,8.00348951,8.91956424,8.92383098,8.8292447,8.60610115,8.40762426,8.19933745,7.98841437,7.84811365,8.750781,8.706456,8.60610115,8.3829576,8.25261127,8.09904031,7.87589676,7.65275321,8.58248924,8.52635709,8.3829576,8.1974739,8.06096067,7.89413215,7.71172437,7.4503596,8.42888304,8.37188538,8.15981405,8.02901596,7.90106997,7.75695294,7.51327343,7.4199004,8.28884465,8.23909088,8.05528588,7.90636729,7.74841441,7.58238242,7.37401136,7.30243286,8.14527207,8.10047203,7.94024372,7.767867,7.596204,7.42800708,7.28838817,7.21516225,7.99700035,7.9531268,7.79369871,7.62038421,7.44725202,7.27854922,7.11779468,7.02258709,7.87911569,7.8369282,7.6766678,7.50339216,7.33015941,7.16337604,7.0636796,6.85805598],
+  "1.5":[9.76335259,9.71205929,9.56604262,9.34289907,9.17398666,9.02457577,8.87736428,8.77292933,9.50198782,9.45069453,9.40507636,9.20308026,9.05189274,8.89763556,8.68633988,8.64293144,9.30353688,9.31294677,9.23072297,9.04198221,8.9137864,8.75430174,8.60208338,8.49208303,9.18412164,9.14380426,9.01028272,8.87161586,8.74394826,8.65201615,8.45565343,8.33741387,9.01744538,8.97070511,8.78811982,8.70020712,8.57955144,8.46771378,8.32939931,8.06803455,8.85773746,8.81097503,8.62604012,8.54053419,8.41471362,8.28258561,8.13094838,8.03757534,8.70395916,8.6610137,8.52673321,8.39015023,8.25424473,8.11630511,7.99168631,7.89668847,8.54855308,8.50770932,8.37737288,8.23661607,8.09590265,7.95365976,7.80091179,7.70698574,8.39268243,8.35206021,8.22184323,8.08098552,7.93997912,7.79670008,7.65524342,7.5469623,8.26911184,8.23002805,8.09918161,7.95836276,7.81738811,7.67387307,7.52084616,7.41963478],
+  "2.0":[10.20135608,10.15006279,10.00464931,9.78150576,9.61389887,9.42014514,9.34494462,9.25143235,9.93999132,9.88869802,9.84307986,9.64793907,9.49798006,9.35567207,9.22462145,9.12549166,9.74154038,9.75069459,9.66872647,9.4990898,9.35300411,9.21005965,9.05105802,8.96709617,9.62038714,9.58185424,9.45804111,9.32982341,9.23289861,9.0654517,8.92222314,8.80923794,9.45988302,9.41612596,9.2647501,9.16054725,9.04444991,8.94469672,8.81275195,8.55138719,9.3015022,9.25701309,9.08768234,8.99843355,8.88184573,8.79260771,8.61430101,8.51485644,9.14774014,9.10578653,8.97764533,8.84663193,8.71896818,8.58586827,8.4568423,8.35458397,8.99348802,8.9532677,8.82841853,8.69377688,8.55903212,8.42003207,8.26405438,8.18150826,8.83927988,8.79926466,8.67452287,8.53974872,8.40482098,8.26799161,8.13290695,8.02907994,8.71706708,8.67853909,8.55320587,8.41847058,8.28370013,8.14885312,8.01544765,7.90623886],
+  "3.0":[10.6263531,10.5750598,10.43370057,10.24105244,10.01790889,9.83822655,9.68595547,9.56631112,10.36498833,10.31369504,10.26807687,10.07769728,9.91456534,9.75132482,9.58696547,9.45597105,10.1665374,10.1855154,10.09372349,9.94945033,9.84948511,9.6453515,9.46648322,9.24333967,10.14399022,10.10268267,9.96055289,9.81551202,9.68165122,9.56347714,9.36540419,9.20524756,10.02874578,9.98027961,9.78605067,9.65456697,9.55196449,9.44254473,9.28123109,9.01986632,9.91167536,9.86231022,9.64606913,9.56561449,9.43058699,9.25928964,9.08278015,8.98940712,9.80194136,9.75705847,9.6111367,9.4647286,9.3168137,9.15544926,8.94351808,8.8728733,9.69090214,9.64890545,9.50847992,9.35656598,9.20439814,9.04456183,8.84867233,8.77229125,9.57800429,9.53623028,9.39595224,9.24391557,9.09257244,8.9469302,8.82205339,8.67967055,9.48851672,9.44801996,9.30704259,9.15504478,9.00480362,8.88097096,8.80185068,8.60668319]
+};
+const BP = [0.3,0.4,0.5,0.7,0.9,1.0,1.5,2.0,3.0];
+const AT = [0.3,0.4,0.5,0.7,0.9,1.0,1.5,2.0,3.0];
+const GAMMA = 0.1, DELTA = 300.0;
+const FX = { SGD:{r:1,s:"S$"}, USD:{r:1.35,s:"$"}, HKD:{r:0.17,s:"HK$"}, JPY:{r:0.009,s:"¥"}, EUR:{r:1.45,s:"€"}, GBP:{r:1.70,s:"£"} };
+const API_URL = "https://data.openfacet.net/matrix.json";
+
+// Mutable current prices (starts with embedded data, updated on refresh)
+let currentLP = JSON.parse(JSON.stringify(LP));
+
+function calcPrice(ct, co, cl) {
+  const ci = COLORS.indexOf(co), cli = CLARITIES.indexOf(cl);
+  if (ci===-1||cli===-1||ct<0.3||ct>6) return null;
+  const flat = ci*8+cli;
+  let fi = 0;
+  for (let i=0;i<BP.length-1;i++) { if (ct>=BP[i]&&ct<BP[i+1]){fi=i;break;} if(i===BP.length-2) fi=i; }
+  const fr=BP[fi], to=BP[fi+1], k1=fr.toFixed(1), k2=to.toFixed(1);
+  const v1=currentLP[k1][flat], v2=currentLP[k2][flat], lam=(ct-fr)/(to-fr);
+  const base=Math.exp((1-lam)*v1+lam*v2), next=Math.exp(v2);
+  let boost=0;
+  for (const t of AT) { const d=t-ct; if(d>0&&d<0.03&&next>base){boost=Math.min(GAMMA*Math.exp(-DELTA*d),(next/base-1)*0.8);break;} }
+  const pc=Math.round(base*(1+boost));
+  return {pc, tot:Math.round(pc*ct)};
+}
+
+async function refreshPrices() {
+  const btn = document.getElementById('refresh-btn');
+  const errEl = document.getElementById('refresh-error');
+  btn.disabled = true;
+  btn.textContent = 'Refreshing...';
+  btn.style.cursor = 'not-allowed';
+  btn.style.background = '#f1f5f9';
+  errEl.textContent = '';
+  try {
+    const res = await fetch(API_URL);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const bpKeys = ["0.3","0.4","0.5","0.7","0.9","1.0","1.5","2.0","3.0"];
+    for (const k of bpKeys) { if (data[k]) currentLP[k] = data[k]; }
+    const now = new Date();
+    const ts = now.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) + ' ' + now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('last-updated').textContent = 'Prices: ' + ts + ' (live)';
+    calc();
+    if (!document.getElementById('records-panel').classList.contains('hidden')) renderRecords();
+  } catch(e) {
+    errEl.textContent = 'Could not reach OpenFacet API. Using cached data.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Refresh Prices';
+    btn.style.cursor = 'pointer';
+    btn.style.background = '#fff';
+  }
+}
+
+// Records
+let records = [
+  {id:1,brand:"Graff",loc:"Singapore MBS",model:"Engagement Ring",ct:0.75,co:"F",cl:"VVS2",pr:9800,cur:"SGD",sz:"-",avail:"In Store",notes:"Ring tried in store"},
+  {id:2,brand:"Graff",loc:"Singapore MBS",model:"Engagement Ring",ct:0.81,co:"D",cl:"IF",pr:18500,cur:"SGD",sz:"-",avail:"Overseas Stock",notes:"Best value"},
+  {id:3,brand:"Graff",loc:"Singapore MBS",model:"Engagement Ring",ct:0.92,co:"H",cl:"VVS2",pr:13500,cur:"SGD",sz:"-",avail:"Overseas Stock",notes:""},
+  {id:4,brand:"Graff",loc:"Singapore MBS",model:"Engagement Ring",ct:1.01,co:"F",cl:"VS1",pr:20500,cur:"SGD",sz:"-",avail:"4-6 months",notes:"Require setting change"},
+  {id:5,brand:"Cartier",loc:"Hong Kong",model:"1895 Solitaire",ct:0.75,co:"G",cl:"VVS1",pr:90500,cur:"HKD",sz:"48",avail:"In Stock",notes:""},
+  {id:6,brand:"Cartier",loc:"Hong Kong",model:"1895 Solitaire",ct:1.01,co:"G",cl:"VVS1",pr:160000,cur:"HKD",sz:"48",avail:"In Stock",notes:"3EX cutting"},
+  {id:7,brand:"Cartier",loc:"Daimaru Shinsaibashi",model:"1895 Solitaire",ct:0.70,co:"G",cl:"VS2",pr:1676400,cur:"JPY",sz:"48",avail:"In Stock",notes:""},
+  {id:8,brand:"Cartier",loc:"Shinsaibashi",model:"1895 Solitaire",ct:0.71,co:"G",cl:"VVS2",pr:1808400,cur:"JPY",sz:"48",avail:"In Stock",notes:""},
+  {id:9,brand:"Cartier",loc:"Hankyu Umeda",model:"1895 Solitaire",ct:0.72,co:"G",cl:"VVS2",pr:1834800,cur:"JPY",sz:"48",avail:"In Stock",notes:""},
+  {id:10,brand:"Cartier",loc:"Shinsaibashi",model:"1895 Solitaire",ct:0.93,co:"G",cl:"VVS2",pr:2877600,cur:"JPY",sz:"48",avail:"In Stock",notes:""},
+  {id:11,brand:"Cartier",loc:"Umeda Hankyu",model:"1895 Solitaire",ct:1.10,co:"G",cl:"VVS2",pr:3656400,cur:"JPY",sz:"48",avail:"In Stock",notes:""},
+  {id:12,brand:"Cartier",loc:"Shinsaibashi",model:"1895 Solitaire (YG)",ct:1.14,co:"G",cl:"VS1",pr:3696000,cur:"JPY",sz:"48",avail:"In Stock",notes:"Yellow Gold"},
+  {id:13,brand:"Van Cleef & Arpels",loc:"Singapore MBS",model:"Bonheur Solitaire",ct:0.3,co:"D",cl:"VVS1",pr:6700,cur:"SGD",sz:"47",avail:"Coming Tomorrow",notes:"Small, can try on"},
+  {id:14,brand:"Van Cleef & Arpels",loc:"Singapore MBS",model:"Bonheur Solitaire",ct:0.7,co:"E",cl:"VVS1",pr:19700,cur:"SGD",sz:"52",avail:"Coming Tomorrow",notes:"Can visualise size"},
+  {id:15,brand:"Van Cleef & Arpels",loc:"Singapore MBS",model:"Bonheur Solitaire",ct:1.0,co:"D",cl:"VVS1",pr:46300,cur:"SGD",sz:"-",avail:"Available",notes:"Top quality D/VVS1"}
+];
+let nextId = 16;
+let sortCol = "markup", sortAsc = true;
+let showSaveForm = false;
+
+function fmt(n) { return n==null?"-":n.toLocaleString(); }
+function mColor(m) { return !m?"#888":m<=3.5?"#15803d":m<=5?"#b45309":"#dc2626"; }
+function mBg(m) { return !m?"transparent":m<=3.5?"#dcfce7":m<=5?"#fef3c7":"#fee2e2"; }
+function mClass(m) { return !m?"":m<=3.5?"good":m<=5?"avg":"high"; }
+
+function enrich(r) {
+  const mp = calcPrice(r.ct,r.co,r.cl);
+  const fx = FX[r.cur]||FX.SGD;
+  const pSGD = Math.round(r.pr*fx.r);
+  const mSGD = mp ? Math.round(mp.tot*FX.USD.r) : null;
+  const markup = mSGD ? pSGD/mSGD : null;
+  return {...r, pSGD, mPC:mp?.pc, mTot:mp?.tot, mSGD, markup};
+}
+
+// Init dropdowns
+function init() {
+  const colSel=document.getElementById('color'), clSel=document.getElementById('clarity'), curSel=document.getElementById('currency');
+  COLORS.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;if(c==='G')o.selected=true;colSel.appendChild(o);});
+  CLARITIES.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;if(c==='VVS2')o.selected=true;clSel.appendChild(o);});
+  Object.keys(FX).forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;if(c==='JPY')o.selected=true;curSel.appendChild(o);});
+  document.getElementById('fx-display').textContent=Object.entries(FX).map(([k,v])=>`1 ${k} = ${v.r} SGD`).join(" | ");
+  calc();
+}
+
+function calc() {
+  const ct=parseFloat(document.getElementById('carat').value);
+  const co=document.getElementById('color').value;
+  const cl=document.getElementById('clarity').value;
+  const cur=document.getElementById('currency').value;
+  const pr=parseFloat(document.getElementById('price').value);
+  const res=document.getElementById('results');
+  const save=document.getElementById('save-section');
+
+  if (isNaN(ct)||ct<0.3||ct>6) { res.classList.add('hidden'); save.classList.add('hidden'); return; }
+  const mp = calcPrice(ct,co,cl);
+  if (!mp) { res.classList.add('hidden'); save.classList.add('hidden'); return; }
+
+  let hasQuote = !isNaN(pr)&&pr>0;
+  let qr = null;
+  if (hasQuote) {
+    const fx=FX[cur];
+    const pSGD=Math.round(pr*fx.r), mSGD=Math.round(mp.tot*FX.USD.r);
+    qr = {pSGD,mSGD,markup:pSGD/mSGD};
+  }
+
+  let html = '<div class="result-cards">';
+  html += `<div class="result-card"><div class="label">Market Price/ct</div><div class="value">$${fmt(mp.pc)}</div><div class="detail">USD per carat</div></div>`;
+  html += `<div class="result-card" style="border-left-color:#0ea5e9"><div class="label">Market Total</div><div class="value">$${fmt(mp.tot)} USD</div><div class="detail">S$${fmt(Math.round(mp.tot*FX.USD.r))} SGD</div></div>`;
+  if (qr) {
+    html += `<div class="result-card" style="background:${mBg(qr.markup)};border-left-color:${mColor(qr.markup)}"><div class="label">Markup</div><div class="value" style="color:${mColor(qr.markup)}">${qr.markup.toFixed(2)}x</div><div class="detail">${FX[cur].s}${fmt(pr)} = S$${fmt(qr.pSGD)} vs S$${fmt(qr.mSGD)} market</div></div>`;
+  }
+  html += '</div>';
+  res.innerHTML = html;
+  res.classList.remove('hidden');
+
+  if (qr) {
+    if (!showSaveForm) {
+      save.innerHTML = `<div class="card"><button class="btn btn-blue" onclick="openSaveForm()">Save This Record</button></div>`;
+    }
+    save.classList.remove('hidden');
+  } else {
+    save.classList.add('hidden');
+  }
+}
+
+function openSaveForm() {
+  showSaveForm = true;
+  const save = document.getElementById('save-section');
+  const brands = ["Cartier","Graff","Van Cleef & Arpels","Tiffany & Co","Harry Winston","Bulgari","Chaumet","Other"];
+  const avails = ["In Stock","Overseas Stock","1-2 months","3-4 months","4-6 months","Order Required","Other"];
+  let html = '<div class="card"><div class="card-title">Save Record Details</div><div class="save-grid">';
+  html += `<div><label>Brand</label><select id="s-brand">${brands.map(b=>`<option>${b}</option>`).join('')}</select></div>`;
+  html += `<div><label>Location/Store</label><input id="s-loc" placeholder="e.g. Ginza, Shinsaibashi"></div>`;
+  html += `<div><label>Ring Model</label><input id="s-model" value="1895 Solitaire"></div>`;
+  html += `<div><label>Ring Size</label><input id="s-size" value="48"></div>`;
+  html += `<div><label>Availability</label><select id="s-avail">${avails.map(a=>`<option>${a}</option>`).join('')}</select></div>`;
+  html += `<div><label>Notes</label><input id="s-notes" placeholder="e.g. 3EX, nice setting"></div>`;
+  html += '</div><div class="save-btns"><button class="btn btn-green" onclick="saveRecord()">Save</button><button class="btn btn-gray" onclick="cancelSave()">Cancel</button></div></div>';
+  save.innerHTML = html;
+}
+
+function cancelSave() {
+  showSaveForm = false;
+  calc();
+}
+
+function saveRecord() {
+  const ct=parseFloat(document.getElementById('carat').value);
+  const pr=parseFloat(document.getElementById('price').value);
+  if(isNaN(ct)||isNaN(pr)) return;
+  records.push({
+    id: nextId++,
+    brand: document.getElementById('s-brand').value,
+    loc: document.getElementById('s-loc').value,
+    model: document.getElementById('s-model').value,
+    ct, co: document.getElementById('color').value,
+    cl: document.getElementById('clarity').value,
+    pr, cur: document.getElementById('currency').value,
+    sz: document.getElementById('s-size').value,
+    avail: document.getElementById('s-avail').value,
+    notes: document.getElementById('s-notes').value
+  });
+  showSaveForm = false;
+  document.getElementById('price').value = '';
+  document.getElementById('rec-count').textContent = records.length;
+  calc();
+}
+
+function deleteRec(id) {
+  records = records.filter(r=>r.id!==id);
+  document.getElementById('rec-count').textContent = records.length;
+  renderRecords();
+}
+
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+  if(t==='calc') {
+    document.querySelector('.tab:first-child').classList.add('active');
+    document.getElementById('calc-panel').classList.remove('hidden');
+    document.getElementById('records-panel').classList.add('hidden');
+  } else {
+    document.getElementById('records-tab').classList.add('active');
+    document.getElementById('calc-panel').classList.add('hidden');
+    document.getElementById('records-panel').classList.remove('hidden');
+    renderRecords();
+  }
+}
+
+function sortBy(col) {
+  if(sortCol===col) sortAsc=!sortAsc; else { sortCol=col; sortAsc=true; }
+  renderRecords();
+}
+
+function renderRecords() {
+  const enriched = records.map(enrich);
+  enriched.sort((a,b)=>{
+    let va=a[sortCol], vb=b[sortCol];
+    if(va==null)return 1; if(vb==null)return -1;
+    if(typeof va==='string') return sortAsc?va.localeCompare(vb):vb.localeCompare(va);
+    return sortAsc?va-vb:vb-va;
+  });
+
+  const cols = [["brand","Brand"],["loc","Location"],["model","Model"],["ct","Ct"],["co","Color"],["cl","Clarity"],["pSGD","Price(SGD)"],["mSGD","Mkt(SGD)"],["markup","Markup"],["avail","Avail."],["notes","Notes"],["",""]];
+  let th = cols.map(([c,l])=>`<th class="${sortCol===c?'active':''}" onclick="${c?`sortBy('${c}')`:''}" style="text-align:${c==='pSGD'||c==='mSGD'?'right':'left'};${c?'':'cursor:default'}">${l}${sortCol===c?(sortAsc?' ▲':' ▼'):''}</th>`).join('');
+
+  let tb = enriched.map((r,i)=>{
+    const bg = i%2===0?'#fff':'#f8fafc';
+    const mu = r.markup ? `<span class="badge ${mClass(r.markup)}">${r.markup.toFixed(2)}x</span>` : '-';
+    return `<tr style="background:${bg}">
+      <td style="font-weight:600">${r.brand}</td>
+      <td style="color:#64748b;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.loc}</td>
+      <td style="color:#64748b;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.model}</td>
+      <td style="text-align:center">${r.ct}</td>
+      <td style="text-align:center">${r.co}</td>
+      <td style="text-align:center">${r.cl}</td>
+      <td style="text-align:right;font-weight:500">S$${fmt(r.pSGD)}</td>
+      <td style="text-align:right;color:#64748b">S$${fmt(r.mSGD)}</td>
+      <td style="text-align:center">${mu}</td>
+      <td style="color:#64748b;font-size:11px">${r.avail}</td>
+      <td style="color:#94a3b8;font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.notes}</td>
+      <td><button class="del-btn" onclick="deleteRec(${r.id})" title="Delete">&times;</button></td>
+    </tr>`;
+  }).join('');
+
+  document.querySelector('#records-table thead tr').innerHTML = th;
+  document.querySelector('#records-table tbody').innerHTML = tb;
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
